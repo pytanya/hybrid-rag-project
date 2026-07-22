@@ -186,6 +186,9 @@ hybrid-rag-project/
 
 ## 5. Быстрый старт
 
+> **⚠️ Важно:** Первый запуск скачает модель эмбеддингов `all-MiniLM-L6-v2` (~80 MB) с HuggingFace.
+> Убедитесь, что есть интернет-соединение. Повторные запуски используют кеш модели.
+
 ### Установка
 
 ```bash
@@ -196,8 +199,16 @@ cd hybrid-rag-project
 pip install -r requirements.txt
 
 # Настроить .env (скопировать из .env.example)
-# Убедитесь, что указан ROUTERAI_API_KEY (или другой OpenAI-совместимый ключ)
+# Поддерживаемые провайдеры LLM:
+cp .env.example .env
 ```
+
+**Настройка `.env`:**
+
+| Провайдер | API-ключ | Base URL | Пример модели |
+|-----------|----------|----------|---------------|
+| **RouterAI** (рекомендуется, РФ) | `ROUTERAI_API_KEY=sk-...` | `ROUTERAI_BASE_URL=https://routerai.ru/api/v1` | `LLM_MODEL=deepseek/deepseek-v4-flash` |
+| **OpenRouter** (зарубежные модели) | `OPENROUTER_API_KEY=sk-or-v1-...` | `OPENROUTER_BASE_URL=https://openrouter.ai/api/v1` | `LLM_MODEL=gpt-4o-mini` |
 
 ### Запуск (консольная демо)
 
@@ -213,7 +224,23 @@ python hybrid_rag_demo.py
 uvicorn server:app --reload --port 8000
 ```
 
-Открыть в браузере: 
+Открыть в браузере: http://localhost:8000
+
+### Альтернативные хранилища
+
+В проекте используются **Chroma DB** (векторное) и **NetworkX** (графовое).
+При необходимости их можно заменить на:
+
+| Векторная БД | Установка | Примечание |
+|-------------|-----------|-----------|
+| **Chroma DB** (используется) | `pip install chromadb` | In-process, не требует сервера |
+| **PGVector** | `pip install pgvector` | PostgreSQL с плагином pgvector, требуется PostgreSQL |
+| **Qdrant** | `pip install qdrant-client` | Можно запускать без Docker: `qdrant --storage` |
+
+| Графовая БД | Установка | Примечание |
+|-------------|-----------|-----------|
+| **NetworkX** (используется) | `pip install networkx` | In-memory, не требует сервера |
+| **Neo4j** | `pip install neo4j` | Требует Docker или Neo4j Desktop. Quadrant можно без Docker |
 
 ---
 
@@ -285,8 +312,20 @@ uvicorn server:app --reload --port 8000
 | 5 | Entity extraction без границ слов | Улучшен regex с `\b`-границами |
 | 6 | Неактуальное число связей на лендинге | Сделано динамическим через `/api/stats` |
 | 7 | Устаревшая ASCII-диаграмма | Обновлена: Chroma + NetworkX, актуальный пример запроса |
+| 8 | OpenRouter несовместимость (reasoning в другом поле) | Универсальное извлечение ответа LLM из content/reasoning/delta |
+| 9 | Векторные чанки не связывались с графом | Исправлено: для чанков вида `Имя_chunk_N` используется `metadata.source` вместо `vr["id"]` |
+| 10 | Markdown в HTML-ответе LLM | Подключена библиотека `marked` для корректного рендеринга |
 
 ---
 
-*Домашнее задание по курсу «Графовая память и сложный контекст»*  
-*Дата сборки: 2026-07-18*
+## 8. Известные ограничения
+
+1. **Первый запуск требует интернет**: модель `all-MiniLM-L6-v2` скачивается с HuggingFace (~80 MB).
+2. **Точность извлечения сущностей**: rule-based (regex) — может не найти сущность, если имя написано с орфографической ошибкой.
+3. **OpenRouter**: некоторые модели возвращают `content = None`, используя поле `reasoning`. Код обрабатывает этот случай (см. [`answer()`](hybrid_rag_demo.py:481)).
+4. **Граф in-memory**: NetworkX не персистентен — при перезапуске граф строится заново из Markdown.
+
+---
+
+*Домашнее задание по курсу «Графовая память и сложный контекст»*
+*Дата сборки: 2026-07-21*

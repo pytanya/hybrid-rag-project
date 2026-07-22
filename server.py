@@ -398,9 +398,11 @@ def demo_answer(req: SearchRequest):
     )
     model = os.getenv("LLM_MODEL", "deepseek/deepseek-v4-flash")
 
+    # Всегда делаем гибридный поиск для контекста (даже если LLM упадёт)
+    search_result = hs.hybrid_search(req.query)
+
     if not api_key or "your" in api_key.lower() or api_key.startswith("sk-your"):
         # LLM недоступен — возвращаем только контекст
-        search_result = hs.hybrid_search(req.query)
         return {
             "query": req.query,
             "answer": None,
@@ -419,9 +421,32 @@ def demo_answer(req: SearchRequest):
             "graph_results": search_result["graph_results"][:20],
         }
 
-    llm_client = OpenAI(api_key=api_key, base_url=base_url)
-    answer_text = hs.answer(req.query, llm_client, model)
-    search_result = hs.hybrid_search(req.query)
+    try:
+        llm_client = OpenAI(api_key=api_key, base_url=base_url)
+        answer_text = hs.answer(req.query, llm_client, model)
+    except Exception as e:
+        # OpenRouter и другие провайдеры могут падать с ошибками совместимости
+        # Показываем контекст как fallback
+        import traceback
+        print(f"[server] LLM error: {e}")
+        print(f"[server] Traceback: {traceback.format_exc()}")
+        return {
+            "query": req.query,
+            "answer": f"[LLM недоступен: {e}]",
+            "llm_available": False,
+            "context": search_result["context"],
+            "vector_results": [
+                {
+                    "id": vr["id"],
+                    "document": vr["document"],
+                    "distance": round(vr["distance"], 4),
+                    "metadata": vr["metadata"],
+                }
+                for vr in search_result["vector_results"][:5]
+            ],
+            "mentioned_entities": search_result["mentioned_entities"],
+            "graph_results": search_result["graph_results"][:20],
+        }
 
     return {
         "query": req.query,

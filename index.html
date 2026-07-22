@@ -860,6 +860,8 @@ body::after {
 }
 .reveal.visible { opacity: 1; transform: translateY(0); }
 </style>
+<!-- Подключаем marked для рендеринга Markdown в HTML (ответы LLM) -->
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
 </head>
 <body>
 
@@ -1227,34 +1229,23 @@ const modalContent = {
 };
 
 /**
- * Преобразует базовый Markdown в HTML.
- * Поддерживает: **жирный**, `код`, - списки, ## заголовки, \n→<br>
+ * Преобразует Markdown в HTML с помощью библиотеки marked
+ * (поддерживает **жирный**, *курсив*, `код`, ## заголовки, - списки,
+ *  1. нумерованные списки, [ссылки](url), ```блоки кода``` и т.д.)
  */
 function renderMarkdown(text) {
   if (!text) return '';
-  // Экранируем HTML
-  var html = text
+  // Экранируем HTML-теги до передачи в marked, чтобы избежать XSS
+  var sanitized = text
     .replace(/&/g, '&')
     .replace(/</g, '<')
     .replace(/>/g, '>');
-  // **жирный**
-  html = html.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
-  // `код`
-  html = html.replace(/`([^`]+)`/g, '<code>$1</code>');
-  // ## Заголовки (строки, начинающиеся с ##)
-  html = html.replace(/^##\s+(.+)$/gm, '<h4>$1</h4>');
-  // - списки
-  html = html.replace(/^- (.+)$/gm, '<li>$1</li>');
-  html = html.replace(/(<li>.*<\/li>\n?)+/g, '<ul>$&</ul>');
-  // Двойные переносы строк как разделители параграфов
-  html = html.replace(/\n\n+/g, '</p><p>');
-  // Одиночные \n → <br>, если не внутри </ul> или <h4>
-  html = html.replace(/\n/g, '<br>');
-  // Оборачиваем в <p> если нет
-  if (!html.startsWith('<')) {
-    html = '<p>' + html + '</p>';
+  // Используем marked.parse, если библиотека загружена
+  if (typeof marked !== 'undefined' && marked.parse) {
+    return marked.parse(sanitized);
   }
-  return html;
+  // Fallback: простая обёртка в <pre> если marked не загрузился
+  return '<pre style="white-space:pre-wrap;font-family:inherit;">' + sanitized + '</pre>';
 }
 
 // ═══ ДИНАМИЧЕСКАЯ ЗАГРУЗКА ДАННЫХ С БЭКЕНДА ═══

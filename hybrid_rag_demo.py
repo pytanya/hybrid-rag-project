@@ -131,6 +131,8 @@ class VectorStore:
     """Векторное хранилище на Chroma DB с sentence-transformers."""
 
     def __init__(self, persist_dir="./chroma_scientists"):
+        # Первый запуск скачает модель (~80 MB) с HuggingFace
+        console.print("[dim]Загрузка модели эмбеддингов all-MiniLM-L6-v2...[/dim]")
         self.embedder = SentenceTransformer("all-MiniLM-L6-v2")
         self.db = chromadb.PersistentClient(path=persist_dir)
         self.collection = self.db.get_or_create_collection(
@@ -144,14 +146,44 @@ class VectorStore:
         Если chunks_path указан и файл существует — загружает чанки из JSON.
         Иначе использует текущую логику (полные описания сущностей).
         """
-        # ── Загрузка из chunks.json ──
-        if chunks_path and os.path.exists(chunks_path):
-            with open(chunks_path, "r", encoding="utf-8") as f:
-                chunks = json.load(f)
-            ids = [ch["id"] for ch in chunks]
-            documents = [ch["text"] for ch in chunks]
-            metadatas = [ch["metadata"] for ch in chunks]
+        try:
+            # ── Загрузка из chunks.json ──
+            if chunks_path and os.path.exists(chunks_path):
+                with open(chunks_path, "r", encoding="utf-8") as f:
+                    chunks = json.load(f)
+                ids = [ch["id"] for ch in chunks]
+                documents = [ch["text"] for ch in chunks]
+                metadatas = [ch["metadata"] for ch in chunks]
 
+                existing_ids = self.collection.get()["ids"]
+                if existing_ids:
+                    self.collection.delete(ids=existing_ids)
+                embeddings = self.embedder.encode(documents).tolist()
+                self.collection.add(
+                    ids=ids,
+                    documents=documents,
+                    embeddings=embeddings,
+                    metadatas=metadatas,
+                )
+                console.print(f"[green]Загружено {len(ids)} чанков из {chunks_path} в векторную БД[/green]")
+                return
+
+            # ── Старая логика (полные описания сущностей) ──
+            ids = []
+            documents = []
+            metadatas = []
+
+            for eid, entity in entities.items():
+                ids.append(eid)
+                doc = f"{entity['name']} ({entity['type']}, {entity['field']}): {entity['description']}"
+                documents.append(doc)
+                metadatas.append({
+                    "type": entity["type"],
+                    "field": entity["field"],
+                    "name": entity["name"],
+                })
+
+            # Очищаем и загружаем (только если есть что удалять)
             existing_ids = self.collection.get()["ids"]
             if existing_ids:
                 self.collection.delete(ids=existing_ids)
@@ -162,54 +194,36 @@ class VectorStore:
                 embeddings=embeddings,
                 metadatas=metadatas,
             )
-            console.print(f"[green]Загружено {len(ids)} чанков из {chunks_path} в векторную БД[/green]")
-            return
-
-        # ── Старая логика (полные описания сущностей) ──
-        ids = []
-        documents = []
-        metadatas = []
-
-        for eid, entity in entities.items():
-            ids.append(eid)
-            doc = f"{entity['name']} ({entity['type']}, {entity['field']}): {entity['description']}"
-            documents.append(doc)
-            metadatas.append({
-                "type": entity["type"],
-                "field": entity["field"],
-                "name": entity["name"],
-            })
-
-        # Очищаем и загружаем (только если есть что удалять)
-        existing_ids = self.collection.get()["ids"]
-        if existing_ids:
-            self.collection.delete(ids=existing_ids)
-        embeddings = self.embedder.encode(documents).tolist()
-        self.collection.add(
-            ids=ids,
-            documents=documents,
-            embeddings=embeddings,
-            metadatas=metadatas,
-        )
-        console.print(f"[green]Загружено {len(ids)} документов в векторную БД[/green]")
+            console.print(f"[green]Загружено {len(ids)} документов в векторную БД[/green]")
+        except Exception as e:
+            console.print(f"[red]Ошибка загрузки в векторную БД: {e}[/red]")
+            import traceback
+            console.print(f"[dim]{traceback.format_exc()}[/dim]")
+            raise
 
     def search(self, query: str, k: int = 5) -> List[Dict]:
         """Векторный поиск по смыслу."""
-        query_emb = self.embedder.encode([query]).tolist()
-        results = self.collection.query(
-            query_embeddings=query_emb,
-            n_results=min(k, self.collection.count()),
-        )
+        try:
+            query_emb = self.embedder.encode([query]).tolist()
+            results = self.collection.query(
+                query_embeddings=query_emb,
+                n_results=min(k, self.collection.count()),
+            )
 
-        items = []
-        for i in range(len(results["ids"][0])):
-            items.append({
-                "id": results["ids"][0][i],
-                "document": results["documents"][0][i],
-                "distance": results["distances"][0][i],
-                "metadata": results["metadatas"][0][i],
-            })
-        return items
+            items = []
+            for i in range(len(results["ids"][0])):
+                items.append({
+                    "id": results["ids"][0][i],
+                    "document": results["documents"][0][i],
+                    "distance": results["distances"][0][i],
+                    "metadata": results["metadatas"][0][i],
+                })
+            return items
+        except Exception as e:
+            console.print(f"[red]Ошибка векторного поиска: {e}[/red]")
+            import traceback
+            console.print(f"[dim]{traceback.format_exc()}[/dim]")
+            return []
 
     def count(self):
         return self.collection.count()
@@ -371,7 +385,9 @@ class HybridSearch:
 
         # Шаг 4: Также ищем графовые связи для сущностей, найденных векторным поиском
         for vr in vector_results:
-            eid = vr["id"]
+            # Векторные результаты — это чанки с ID вида "Кюри_Мария_chunk_0"
+            # В графе узлы имеют ID вида "Кюри_Мария" — он лежит в metadata.source
+            eid = vr["metadata"].get("source") or vr["id"]
             if eid in mentioned_entities:
                 continue  # уже обработали
             if eid in self.graph.graph:
@@ -478,12 +494,33 @@ class HybridSearch:
                 ],
                 temperature=0.3,
             )
-            answer = response.choices[0].message.content
+            # OpenRouter может возвращать reasoning в отдельном поле или content = None
+            # Пробуем разные варианты извлечения ответа
+            message = response.choices[0].message
+            answer = None
+            if message.content:
+                answer = message.content
+            elif hasattr(message, "reasoning") and message.reasoning:
+                answer = message.reasoning
+            elif hasattr(message, "delta") and message.delta:
+                answer = message.delta
+
+            if not answer:
+                # Если ответ всё ещё пуст — пробуем весь response распарсить
+                console.print("[yellow]LLM вернул пустой ответ, пробую альтернативные поля...[/yellow]")
+                raw = response.model_dump() if hasattr(response, "model_dump") else str(response)
+                console.print(f"[dim]Raw response: {raw[:500]}...[/dim]")
+                answer = "[LLM вернул пустой ответ — см. логи сервера]"
+
             console.print(Panel(answer, title="[bold green]ОТВЕТ[/bold green]", border_style="green"))
             return answer
         except Exception as e:
             error_msg = str(e)
             console.print(f"[red]Ошибка LLM: {error_msg}[/red]")
+            # Пробуем извлечь тело ошибки из ответа OpenRouter
+            import traceback
+            console.print(f"[dim]Traceback: {traceback.format_exc()}[/dim]")
+            # Показываем контекст как fallback
             console.print(Panel(
                 f"[bold]Контекст поиска (LLM недоступен):[/bold]\n\n{context}",
                 title="[yellow]КОНТЕКСТ (без LLM)[/yellow]",
