@@ -1,0 +1,1900 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hybrid RAG — Научные открытия и великие учёные</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700;800&family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* ═══════════════════════════════════════════
+   TOKENS & RESET
+   ═══════════════════════════════════════════ */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg-primary: #080E1F;
+  --bg-secondary: #12182E;
+  --bg-tertiary: #1A2340;
+  --border: #2A3556;
+  --text-primary: #E8EDF5;
+  --text-secondary: #7C8CB5;
+  --accent-gold: #F4A261;
+  --accent-cyan: #64DFDF;
+  --accent-violet: #B388FF;
+  --accent-green: #69F0AE;
+  --accent-pink: #FF8A80;
+  --radius: 16px;
+  --radius-sm: 10px;
+  --radius-xs: 6px;
+  --shadow-card: 0 8px 32px rgba(0,0,0,0.35);
+  --font-display: 'Space Grotesk', sans-serif;
+  --font-body: 'Inter', sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+  --max-width: 1200px;
+  --header-h: 70px;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+html { scroll-behavior: smooth; }
+body {
+  font-family: var(--font-body);
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  line-height: 1.65;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+a { color: var(--accent-cyan); text-decoration: none; }
+img { max-width: 100%; display: block; }
+
+/* ═══════════════════════════════════════════
+   NOISE TEXTURE OVERLAY
+   ═══════════════════════════════════════════ */
+body::after {
+  content: '';
+  position: fixed; inset: 0;
+  pointer-events: none;
+  z-index: 9999;
+  opacity: 0.025;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+  background-size: 256px 256px;
+}
+
+/* ═══════════════════════════════════════════
+   UTILITY
+   ═══════════════════════════════════════════ */
+.container { max-width: var(--max-width); margin: 0 auto; padding: 0 24px; }
+.section { padding: 120px 0; position: relative; }
+.section-label {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 4px;
+  color: var(--accent-gold);
+  margin-bottom: 14px;
+  opacity: 0.65;
+  text-align: center;
+}
+.section-title {
+  font-family: var(--font-display);
+  font-size: clamp(36px, 5vw, 56px);
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: -0.03em;
+  text-align: center;
+}
+.section-sub {
+  font-family: var(--font-body);
+  font-size: 17px;
+  color: var(--text-secondary);
+  max-width: 600px;
+  margin: 16px auto 0;
+  font-weight: 400;
+  text-align: center;
+  line-height: 1.7;
+}
+.glow-gold { text-shadow: 0 0 50px rgba(244,162,97,0.12); }
+
+/* ═══════════════════════════════════════════
+   CONSTELLATION DIVIDER
+   ═══════════════════════════════════════════ */
+.constellation-divider {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0;
+  margin-top: -60px;
+  margin-bottom: -40px;
+  position: relative;
+  z-index: 1;
+}
+.constellation-divider .dot {
+  width: 4px; height: 4px;
+  border-radius: 50%;
+  background: var(--accent-gold);
+  opacity: 0.2;
+}
+.constellation-divider .dot:nth-child(2) { width: 3px; height: 3px; opacity: 0.1; }
+.constellation-divider .dot:nth-child(3) { width: 5px; height: 5px; opacity: 0.15; }
+.constellation-divider .line {
+  width: 60px; height: 1px;
+  background: linear-gradient(90deg, transparent, var(--accent-gold), transparent);
+  opacity: 0.15;
+}
+
+/* ═══════════════════════════════════════════
+   HEADER
+   ═══════════════════════════════════════════ */
+.header {
+  position: fixed; top: 0; left: 0; right: 0;
+  height: var(--header-h);
+  display: flex; align-items: center;
+  background: rgba(8,14,31,0.8);
+  backdrop-filter: blur(20px) saturate(1.5);
+  border-bottom: 1px solid var(--border);
+  z-index: 100;
+}
+.header .container {
+  display: flex; align-items: center; justify-content: space-between;
+  width: 100%;
+}
+.header-logo {
+  font-family: var(--font-display);
+  font-weight: 700; font-size: 20px; letter-spacing: -0.03em;
+  display: flex; align-items: center; gap: 12px;
+}
+.header-logo span { color: var(--accent-gold); }
+.header-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--accent-green);
+  animation: pulse-dot 2s ease-in-out infinite;
+}
+@keyframes pulse-dot {
+  0%, 100% { opacity: 1; transform: scale(1); box-shadow: 0 0 8px rgba(105,240,174,0.3); }
+  50% { opacity: 0.3; transform: scale(0.6); box-shadow: none; }
+}
+.header-nav { display: flex; gap: 28px; align-items: center; }
+.header-nav a {
+  font-family: var(--font-body);
+  font-size: 14px; color: var(--text-secondary); font-weight: 400;
+  transition: color 0.2s; letter-spacing: 0.01em;
+}
+.header-nav a:hover { color: var(--text-primary); }
+
+/* ═══════════════════════════════════════════
+   HERO
+   ═══════════════════════════════════════════ */
+.hero {
+  min-height: 100vh;
+  display: flex; align-items: center;
+  padding-top: var(--header-h);
+  position: relative;
+  overflow: hidden;
+}
+.hero-bg {
+  position: absolute; inset: 0;
+  background:
+    radial-gradient(ellipse at 15% 25%, rgba(100,223,223,0.07) 0%, transparent 60%),
+    radial-gradient(ellipse at 85% 75%, rgba(179,136,255,0.06) 0%, transparent 60%),
+    radial-gradient(ellipse at 50% 50%, rgba(244,162,97,0.03) 0%, transparent 50%);
+  pointer-events: none;
+}
+#hero-graph {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+  pointer-events: none;
+  opacity: 0.6;
+}
+.hero-content {
+  position: relative; z-index: 2;
+  width: 100%;
+  display: flex; flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+.hero-badge {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 8px 20px;
+  background: rgba(244,162,97,0.08);
+  border: 1px solid rgba(244,162,97,0.2);
+  border-radius: 100px;
+  font-family: var(--font-mono);
+  font-size: 12px; color: var(--accent-gold); font-weight: 500;
+  margin-bottom: 32px;
+  letter-spacing: 1px;
+}
+.hero h1 {
+  font-family: var(--font-display);
+  font-size: clamp(48px, 9vw, 96px);
+  font-weight: 800;
+  line-height: 1.04;
+  letter-spacing: -0.05em;
+}
+.hero h1 .gradient-text {
+  background: linear-gradient(135deg, var(--accent-gold) 0%, var(--accent-cyan) 50%, var(--accent-violet) 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+.hero p {
+  font-family: var(--font-body);
+  font-size: 19px;
+  color: var(--text-secondary);
+  max-width: 560px;
+  margin-top: 24px;
+  font-weight: 300;
+  line-height: 1.7;
+}
+.hero-actions {
+  display: flex; gap: 16px; margin-top: 44px; flex-wrap: wrap; justify-content: center;
+}
+.btn {
+  display: inline-flex; align-items: center; gap: 10px;
+  padding: 16px 36px;
+  border-radius: 100px;
+  font-family: var(--font-body);
+  font-size: 15px; font-weight: 600;
+  border: none; cursor: pointer;
+  transition: all 0.35s var(--ease-out);
+}
+.btn-primary {
+  background: var(--accent-gold);
+  color: #080E1F;
+}
+.btn-primary:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 12px 40px rgba(244,162,97,0.3);
+}
+.btn-ghost {
+  background: transparent;
+  color: var(--text-primary);
+  border: 1px solid var(--border);
+}
+.btn-ghost:hover { border-color: var(--text-secondary); transform: translateY(-3px); }
+.hero-stats {
+  display: flex; gap: 48px; margin-top: 64px;
+  padding-top: 40px;
+  border-top: 1px solid var(--border);
+  justify-content: center;
+}
+.stat-item { text-align: center; }
+.stat-number {
+  font-family: var(--font-display);
+  font-size: 38px; font-weight: 700;
+  color: var(--accent-cyan);
+  letter-spacing: -0.03em;
+}
+.stat-label {
+  font-family: var(--font-body);
+  font-size: 13px; color: var(--text-secondary); margin-top: 4px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+/* ═══════════════════════════════════════════
+   ARCHITECTURE
+   ═══════════════════════════════════════════ */
+.architecture-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 24px;
+  margin-top: 56px;
+}
+.arch-card {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 40px 32px;
+  cursor: pointer;
+  position: relative;
+  transition: transform 0.4s var(--ease-out), border-color 0.4s;
+  text-align: center;
+}
+.arch-card::before {
+  content: '';
+  position: absolute; inset: -1px;
+  border-radius: var(--radius);
+  padding: 1px;
+  background: linear-gradient(135deg, transparent 0%, transparent 100%);
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  transition: background 0.6s;
+  pointer-events: none;
+}
+.arch-card:hover::before {
+  background: linear-gradient(135deg, var(--accent-gold) 0%, var(--accent-cyan) 50%, var(--accent-violet) 100%);
+}
+.arch-card:hover { transform: translateY(-6px); }
+.arch-icon {
+  font-size: 36px; margin: 0 auto 24px;
+  width: 64px; height: 64px;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(244,162,97,0.06);
+  border-radius: 16px;
+  transition: background 0.3s;
+}
+.arch-card:hover .arch-icon { background: rgba(244,162,97,0.12); }
+.arch-icon.v { background: rgba(100,223,223,0.06); }
+.arch-card:hover .arch-icon.v { background: rgba(100,223,223,0.12); }
+.arch-icon.g { background: rgba(179,136,255,0.06); }
+.arch-card:hover .arch-icon.g { background: rgba(179,136,255,0.12); }
+.arch-card h3 {
+  font-family: var(--font-display);
+  font-size: 22px; font-weight: 600; margin-bottom: 14px;
+  letter-spacing: -0.02em;
+}
+.arch-card p {
+  font-family: var(--font-body);
+  font-size: 14px; color: var(--text-secondary); line-height: 1.7;
+}
+.arch-card .tech {
+  margin-top: 20px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--accent-gold);
+  display: inline-flex; gap: 8px;
+  letter-spacing: 0.5px;
+}
+.arch-flow {
+  display: flex; align-items: center; justify-content: center;
+  gap: 8px; margin-top: 44px;
+  font-family: var(--font-mono); font-size: 12px;
+  color: var(--text-secondary);
+  flex-wrap: wrap;
+}
+.arch-flow span {
+  padding: 8px 18px;
+  background: var(--bg-tertiary);
+  border-radius: 100px;
+  border: 1px solid var(--border);
+}
+.arch-flow .arrow { color: var(--accent-gold); border: none; background: none; padding: 0; font-size: 18px; }
+
+/* ─── Arch Status Badge (живые статусы) ─── */
+.arch-status-badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  margin-top: 10px; padding: 4px 12px;
+  border-radius: 100px; font-size: 11px; font-family: var(--font-mono);
+  background: rgba(100,223,223,0.08); border: 1px solid rgba(100,223,223,0.15);
+  color: #64DFDF; transition: all 0.3s;
+}
+.arch-status-badge.loading { color: var(--text-tertiary); border-color: var(--border); background: var(--bg-tertiary); }
+.arch-status-badge.offline { color: #FF6B6B; border-color: rgba(255,107,107,0.2); background: rgba(255,107,107,0.06); }
+.arch-status-badge .stat-dot { width: 6px; height: 6px; border-radius: 50%; display: inline-block; }
+.arch-status-badge .stat-dot.online { background: #64DFDF; box-shadow: 0 0 6px rgba(100,223,223,0.5); }
+.arch-status-badge .stat-dot.offline { background: #FF6B6B; }
+
+/* ─── Hero Search Box (🟡 живой поиск) ─── */
+.search-box {
+  margin-top: 28px; display: flex; gap: 10px; max-width: 560px; width: 100%;
+}
+.search-box input {
+  flex: 1; padding: 12px 20px;
+  background: rgba(15,23,42,0.8); border: 1px solid var(--border);
+  border-radius: 100px; color: var(--text-primary);
+  font-family: var(--font-body); font-size: 14px;
+  outline: none; transition: border-color 0.2s;
+}
+.search-box input:focus { border-color: var(--accent-gold); }
+.search-box input::placeholder { color: var(--text-tertiary); }
+.search-box button {
+  padding: 12px 28px; background: var(--accent-gold);
+  border: none; border-radius: 100px; color: var(--bg-primary);
+  font-family: var(--font-display); font-size: 13px; font-weight: 600;
+  cursor: pointer; transition: opacity 0.2s;
+}
+.search-box button:hover { opacity: 0.85; }
+
+/* ─── Live Demo Results (🔴 живые demo) ─── */
+.demo-loader {
+  text-align: center; padding: 20px 0;
+  color: var(--text-tertiary); font-family: var(--font-mono); font-size: 12px;
+}
+.demo-answer-text {
+  white-space: pre-wrap; line-height: 1.7;
+}
+.demo-results-grid {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px;
+}
+.demo-results-grid .col { padding: 0; }
+.demo-results-grid .col h4 {
+  font-family: var(--font-display); font-size: 11px; font-weight: 600;
+  color: var(--accent-gold); letter-spacing: 0.3px; margin-bottom: 6px;
+}
+.demo-results-grid .col ul { list-style: none; padding: 0; margin: 0; }
+.demo-results-grid .col ul li {
+  font-size: 12px; color: var(--text-secondary); padding: 3px 0;
+  border-bottom: 1px solid rgba(244,162,97,0.06);
+}
+.demo-results-grid .col ul li:last-child { border-bottom: none; }
+
+/* ═══════════════════════════════════════════
+   DATA VIS
+   ═══════════════════════════════════════════ */
+.data-section {
+  background: linear-gradient(180deg, var(--bg-primary) 0%, var(--bg-secondary) 100%);
+}
+.data-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 16px;
+  margin-top: 48px;
+}
+.data-card {
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 22px;
+  cursor: pointer;
+  transition: all 0.3s var(--ease-out);
+  text-align: center;
+}
+.data-card:hover { border-color: var(--accent-gold); transform: translateY(-3px); background: rgba(26,35,64,0.8); }
+.data-card .type {
+  font-family: var(--font-mono);
+  font-size: 10px; text-transform: uppercase;
+  letter-spacing: 2px;
+  margin-bottom: 10px;
+}
+.data-card .type.scientist { color: var(--accent-cyan); }
+.data-card .type.discovery { color: var(--accent-violet); }
+.data-card .name {
+  font-family: var(--font-display);
+  font-size: 15px; font-weight: 600;
+  margin-bottom: 6px;
+}
+.data-card .field {
+  font-family: var(--font-body);
+  font-size: 12px; color: var(--text-secondary);
+}
+
+/* ═══════════════════════════════════════════
+   DEMO EXAMPLES
+   ═══════════════════════════════════════════ */
+.demo-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  margin-top: 56px;
+}
+.demo-card {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  cursor: pointer;
+  transition: transform 0.35s var(--ease-out), border-color 0.35s;
+}
+.demo-card:hover { transform: translateY(-4px); border-color: rgba(244,162,97,0.2); }
+.demo-header {
+  padding: 28px 28px 0;
+}
+.demo-number {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--accent-gold);
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  margin-bottom: 10px;
+}
+.demo-header h3 {
+  font-family: var(--font-display);
+  font-size: 20px; font-weight: 600;
+  margin-bottom: 10px;
+  letter-spacing: -0.02em;
+}
+.demo-header .query {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--accent-cyan);
+  padding: 10px 16px;
+  background: rgba(100,223,223,0.04);
+  border-radius: 8px;
+  border: 1px solid rgba(100,223,223,0.08);
+  display: inline-block;
+}
+.demo-body {
+  padding: 24px 28px 28px;
+}
+.demo-body > p {
+  font-family: var(--font-body);
+  font-size: 14px;
+  color: var(--text-secondary);
+  line-height: 1.7;
+}
+.demo-tags {
+  display: flex; gap: 8px; flex-wrap: wrap;
+  margin-top: 16px;
+}
+.demo-tag {
+  font-family: var(--font-mono);
+  font-size: 10px; padding: 4px 12px;
+  border-radius: 100px;
+  font-weight: 500;
+  letter-spacing: 0.5px;
+}
+.demo-tag.vector { background: rgba(100,223,223,0.08); color: var(--accent-cyan); }
+.demo-tag.graph { background: rgba(179,136,255,0.08); color: var(--accent-violet); }
+.demo-tag.llm { background: rgba(244,162,97,0.08); color: var(--accent-gold); }
+.demo-tag.path { background: rgba(105,240,174,0.08); color: var(--accent-green); }
+.demo-result {
+  margin-top: 16px;
+  padding: 16px;
+  background: rgba(8,14,31,0.5);
+  border-radius: 8px;
+  font-family: var(--font-body);
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--text-secondary);
+  border-left: 3px solid var(--accent-green);
+  max-height: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition: max-height 0.5s var(--ease-out), opacity 0.4s var(--ease-out), margin-top 0.3s;
+  margin-top: 0;
+  padding: 0 16px;
+}
+.demo-result.open {
+  max-height: 800px;
+  overflow-y: auto;
+  opacity: 1;
+  margin-top: 16px;
+  padding: 16px;
+}
+.demo-result strong { color: var(--accent-green); }
+.demo-result code {
+  background: rgba(244,162,97,0.1);
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--accent-gold);
+}
+.demo-result ul { margin: 6px 0 6px 16px; padding: 0; }
+.demo-result ul li { list-style: disc; color: var(--text-secondary); margin-bottom: 3px; }
+.demo-result h4 { font-family: var(--font-display); font-size: 14px; font-weight: 600; color: var(--accent-cyan); margin: 12px 0 6px; }
+
+/* ═══════════════════════════════════════════
+   GRAPH VISUALIZATION
+   ═══════════════════════════════════════════ */
+.graph-viz-section { text-align: center; }
+.graph-container {
+  margin: 48px auto 0;
+  max-width: 750px;
+  background:
+    radial-gradient(ellipse at 30% 40%, rgba(100,223,223,0.04) 0%, transparent 60%),
+    radial-gradient(ellipse at 70% 60%, rgba(179,136,255,0.03) 0%, transparent 60%),
+    var(--bg-secondary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 32px;
+  position: relative;
+  overflow: hidden;
+}
+.graph-container svg { width: 100%; height: auto; display: block; }
+.graph-container .graph-label {
+  position: absolute;
+  bottom: 14px; left: 50%;
+  transform: translateX(-50%);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-secondary);
+  letter-spacing: 2px;
+  opacity: 0.35;
+}
+
+/* ═══════════════════════════════════════════
+   STATS DASHBOARD
+   ═══════════════════════════════════════════ */
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 20px;
+  margin-top: 56px;
+}
+.stat-card {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 36px 24px;
+  text-align: center;
+  cursor: pointer;
+  position: relative;
+  transition: transform 0.35s var(--ease-out), border-color 0.35s;
+}
+.stat-card::before {
+  content: '';
+  position: absolute; inset: -1px;
+  border-radius: var(--radius);
+  padding: 1px;
+  background: linear-gradient(135deg, transparent 0%, transparent 100%);
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  transition: background 0.6s;
+  pointer-events: none;
+}
+.stat-card:hover::before {
+  background: linear-gradient(135deg, var(--accent-gold) 0%, var(--accent-cyan) 50%, var(--accent-violet) 100%);
+}
+.stat-card:hover { transform: translateY(-5px); }
+.stat-card .num {
+  font-family: var(--font-display);
+  font-size: 44px; font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.04em;
+}
+.stat-card .num.entities { color: var(--accent-cyan); }
+.stat-card .num.edges { color: var(--accent-violet); }
+.stat-card .num.docs { color: var(--accent-gold); }
+.stat-card .num.theme { color: var(--accent-green); font-size: 15px; margin-top: 10px; }
+.stat-card .label {
+  margin-top: 12px;
+  font-family: var(--font-body);
+  font-size: 13px; color: var(--text-secondary);
+}
+
+/* ═══════════════════════════════════════════
+   HOW IT WORKS
+   ═══════════════════════════════════════════ */
+.how-steps {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 32px;
+  margin-top: 56px;
+}
+.how-step {
+  text-align: center;
+  padding: 32px 20px;
+}
+.how-step .step-num {
+  font-family: var(--font-display);
+  font-size: 56px; font-weight: 800;
+  color: rgba(244,162,97,0.08);
+  line-height: 1;
+  margin-bottom: 14px;
+}
+.how-step h3 {
+  font-family: var(--font-display);
+  font-size: 20px; font-weight: 600; margin-bottom: 10px;
+}
+.how-step p {
+  font-family: var(--font-body);
+  font-size: 14px; color: var(--text-secondary); line-height: 1.7;
+}
+
+/* ═══════════════════════════════════════════
+   MODAL / POPUP
+   ═══════════════════════════════════════════ */
+.modal-overlay {
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,0.7);
+  backdrop-filter: blur(12px);
+  z-index: 200;
+  display: none;
+  align-items: center; justify-content: center;
+  padding: 24px;
+}
+.modal-overlay.active { display: flex; }
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.modal {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  max-width: 520px;
+  width: 100%;
+  padding: 40px 36px;
+  position: relative;
+  animation: modalSlide 0.35s var(--ease-out);
+  max-height: 85vh;
+  overflow-y: auto;
+}
+@keyframes modalSlide {
+  from { opacity: 0; transform: translateY(24px) scale(0.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.modal-close {
+  position: absolute; top: 18px; right: 22px;
+  background: none; border: none;
+  color: var(--text-secondary);
+  font-size: 22px; cursor: pointer;
+  transition: color 0.2s, transform 0.2s;
+  width: 36px; height: 36px;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 50%;
+}
+.modal-close:hover { color: var(--text-primary); background: rgba(255,255,255,0.05); transform: rotate(90deg); }
+.modal-badge {
+  font-family: var(--font-mono);
+  font-size: 11px; text-transform: uppercase;
+  letter-spacing: 2px;
+  margin-bottom: 14px;
+}
+.modal-badge.scientist { color: var(--accent-cyan); }
+.modal-badge.discovery { color: var(--accent-violet); }
+.modal h2 {
+  font-family: var(--font-display);
+  font-size: 28px; font-weight: 700; margin-bottom: 10px;
+  letter-spacing: -0.03em;
+}
+.modal .field-badge {
+  display: inline-block;
+  padding: 5px 14px;
+  background: rgba(244,162,97,0.08);
+  border-radius: 100px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--accent-gold);
+  margin-bottom: 18px;
+  letter-spacing: 0.5px;
+}
+.modal .modal-desc {
+  font-family: var(--font-body);
+  font-size: 14px;
+  color: var(--text-secondary);
+  line-height: 1.7;
+  padding-right: 8px;
+}
+.modal .modal-desc code {
+  background: rgba(244,162,97,0.1);
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--accent-gold);
+}
+.modal .modal-desc ul { margin: 6px 0 6px 16px; padding: 0; }
+.modal .modal-desc ul li { list-style: disc; color: var(--text-secondary); margin-bottom: 3px; }
+.modal .modal-desc h4 {
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent-gold);
+  margin: 12px 0 6px;
+}
+.modal .modal-desc p { margin-bottom: 8px; }
+
+/* ─── Modal Relations ─── */
+.modal-relations {
+  margin-top: 22px;
+  padding-top: 20px;
+  border-top: 1px solid rgba(244,162,97,0.15);
+}
+.modal-relations-title {
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent-gold);
+  letter-spacing: 0.5px;
+  margin-bottom: 12px;
+}
+.modal-relations-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.modal-relations-list li {
+  position: relative;
+  padding: 8px 14px 8px 36px;
+  background: rgba(244,162,97,0.04);
+  border: 1px solid rgba(244,162,97,0.08);
+  border-radius: 8px;
+  font-family: var(--font-body);
+  font-size: 13px;
+  color: var(--text-secondary);
+  line-height: 1.5;
+  transition: background 0.2s, border-color 0.2s;
+}
+.modal-relations-list li::before {
+  content: '✦';
+  position: absolute;
+  left: 12px;
+  top: 8px;
+  color: var(--accent-gold);
+  font-size: 11px;
+  opacity: 0.7;
+}
+.modal-relations-list li:hover {
+  background: rgba(244,162,97,0.08);
+  border-color: rgba(244,162,97,0.2);
+  color: var(--text-primary);
+}
+.modal-relations-list li.relation-clickable {
+  cursor: pointer;
+}
+.modal-relations-list li.relation-clickable:hover {
+  background: rgba(100,223,223,0.12);
+  border-color: rgba(100,223,223,0.3);
+  color: #64DFDF;
+}
+
+/* ═══════════════════════════════════════════
+   FOOTER
+   ═══════════════════════════════════════════ */
+.footer {
+  border-top: 1px solid var(--border);
+  padding: 40px 0;
+  text-align: center;
+}
+.footer p {
+  font-family: var(--font-body);
+  font-size: 13px; color: var(--text-secondary);
+  line-height: 1.8;
+}
+.footer a { color: var(--accent-gold); }
+
+/* ═══════════════════════════════════════════
+   RESPONSIVE
+   ═══════════════════════════════════════════ */
+@media (max-width: 900px) {
+  .architecture-grid { grid-template-columns: 1fr; }
+  .demo-grid { grid-template-columns: 1fr; }
+  .stats-grid { grid-template-columns: repeat(2, 1fr); }
+  .how-steps { grid-template-columns: 1fr; }
+  .hero-stats { gap: 32px; flex-wrap: wrap; }
+  .header-nav { display: none; }
+  .section { padding: 80px 0; }
+}
+@media (max-width: 600px) {
+  .stats-grid { grid-template-columns: 1fr 1fr; }
+  .data-grid { grid-template-columns: repeat(2, 1fr); }
+  .section { padding: 60px 0; }
+  .hero-stats { gap: 24px; }
+}
+
+/* ═══════════════════════════════════════════
+   SCROLL REVEAL
+   ═══════════════════════════════════════════ */
+.reveal {
+  opacity: 0;
+  transform: translateY(30px);
+  transition: all 0.7s var(--ease-out);
+}
+.reveal.visible { opacity: 1; transform: translateY(0); }
+</style>
+</head>
+<body>
+
+<!-- ═══ HEADER ═══ -->
+<header class="header">
+  <div class="container">
+    <div class="header-logo">
+      <span class="header-dot"></span>
+      Hybrid<span>RAG</span>
+    </div>
+    <nav class="header-nav">
+      <a href="#architecture">Архитектура</a>
+      <a href="#data">Данные</a>
+      <a href="#demos">Демо</a>
+      <a href="#stats">Статистика</a>
+    </nav>
+  </div>
+</header>
+
+<!-- ═══ HERO ═══ -->
+<section class="hero" id="hero">
+  <div class="hero-bg"></div>
+  <canvas id="hero-graph"></canvas>
+  <div class="container hero-content">
+    <div class="hero-badge">✦ Домашнее задание · Графовая память и сложный контекст</div>
+    <h1>
+      Гибридный<br>
+      <span class="gradient-text">RAG</span>
+    </h1>
+    <p>Векторный поиск + граф связей для ответов на вопросы об истории науки. 25 учёных и открытий в единой семантической сети.</p>
+    <div class="hero-actions">
+      <a href="#demos" class="btn btn-primary">→ Смотреть демо</a>
+      <a href="#architecture" class="btn btn-ghost">Архитектура</a>
+    </div>
+    <div class="search-box">
+      <input type="text" id="search-input" placeholder="Задайте вопрос по истории науки… Например: «Кто такой Нильс Бор?»">
+      <button id="search-btn">Поиск →</button>
+    </div>
+    <div class="hero-stats">
+      <div class="stat-item">
+        <div class="stat-number">25</div>
+        <div class="stat-label">сущностей</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-number">75</div>
+        <div class="stat-label">связей в графе</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-number">3</div>
+        <div class="stat-label">компонента</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ DIVIDER ═══ -->
+<div class="constellation-divider">
+  <span class="line"></span>
+  <span class="dot"></span>
+  <span class="dot"></span>
+  <span class="dot"></span>
+  <span class="line"></span>
+</div>
+
+<!-- ═══ HOW IT WORKS ═══ -->
+<section class="section" id="architecture">
+  <div class="container">
+    <div class="section-label reveal">Архитектура</div>
+    <h2 class="section-title glow-gold reveal">Как это работает</h2>
+    <p class="section-sub reveal">Каждый запрос проходит три стадии: семантический поиск, обход графа и генерация ответа. 🖱️ Кликните по карточке для деталей.</p>
+
+    <div class="architecture-grid">
+      <div class="arch-card reveal" data-modal="arch-vector">
+        <div class="arch-icon v">🧬</div>
+        <h3>VectorStore</h3>
+        <p>Хранит эмбеддинги описаний учёных и открытий. При запросе находит семантически близкие сущности через косинусную близость.</p>
+        <div class="tech">ChromaDB · all-MiniLM-L6-v2</div>
+        <div class="arch-status-badge loading" id="arch-status-vector">⏳ загрузка...</div>
+      </div>
+      <div class="arch-card reveal" data-modal="arch-graph">
+        <div class="arch-icon g">🕸️</div>
+        <h3>GraphStore</h3>
+        <p>Направленный граф связей: «учитель—ученик», «открыл», «коллега», «повлиял». Поддерживает multi-hop traversal и поиск кратчайшего пути.</p>
+        <div class="tech">NetworkX · BFS</div>
+        <div class="arch-status-badge loading" id="arch-status-graph">⏳ загрузка...</div>
+      </div>
+      <div class="arch-card reveal" data-modal="arch-hybrid">
+        <div class="arch-icon">🤖</div>
+        <h3>HybridSearch</h3>
+        <p>Объединяет результаты векторного и графового поиска в единый контекст и передаёт LLM для генерации ответа.</p>
+        <div class="tech">RouterAI · DeepSeek V4 Flash</div>
+        <div class="arch-status-badge loading" id="arch-status-hybrid">⏳ загрузка...</div>
+      </div>
+    </div>
+
+    <div class="arch-flow reveal">
+      <span>Запрос</span>
+      <span class="arrow">→</span>
+      <span>Vector Search</span>
+      <span class="arrow">+</span>
+      <span>Graph Traversal</span>
+      <span class="arrow">→</span>
+      <span>Контекст</span>
+      <span class="arrow">→</span>
+      <span>LLM</span>
+      <span class="arrow">→</span>
+      <span>Ответ</span>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ DIVIDER ═══ -->
+<div class="constellation-divider">
+  <span class="line"></span>
+  <span class="dot"></span>
+  <span class="dot"></span>
+  <span class="dot"></span>
+  <span class="line"></span>
+</div>
+
+<!-- ═══ DATA ═══ -->
+<section class="section data-section" id="data">
+  <div class="container">
+    <div class="section-label reveal">Онтология</div>
+    <h2 class="section-title glow-gold reveal">Учёные и открытия</h2>
+    <p class="section-sub reveal">15 великих учёных и 10 ключевых открытий, связанных 93 отношениями в едином графе знаний. 🖱️ Кликните по карточке для подробностей.</p>
+
+    <div class="data-grid" id="data-grid">
+      <!-- rendered by JS -->
+    </div>
+  </div>
+</section>
+
+<!-- ═══ DIVIDER ═══ -->
+<div class="constellation-divider">
+  <span class="line"></span>
+  <span class="dot"></span>
+  <span class="dot"></span>
+  <span class="dot"></span>
+  <span class="line"></span>
+</div>
+
+<!-- ═══ GRAPH VIS ═══ -->
+<section class="section graph-viz-section">
+  <div class="container">
+    <div class="section-label reveal">Граф связей</div>
+    <h2 class="section-title glow-gold reveal">Созвездие науки</h2>
+    <p class="section-sub reveal">🖱️ Кликните по любому узлу — увидите информацию об учёном или открытии.</p>
+    <div class="graph-container reveal">
+      <svg viewBox="0 0 700 500" id="graph-svg">
+        <defs>
+          <radialGradient id="node-sci" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="rgba(100,223,223,0.5)"/>
+            <stop offset="100%" stop-color="rgba(100,223,223,0.02)"/>
+          </radialGradient>
+          <radialGradient id="node-disc" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="rgba(179,136,255,0.5)"/>
+            <stop offset="100%" stop-color="rgba(179,136,255,0.02)"/>
+          </radialGradient>
+          <filter id="glow">
+            <feGaussianBlur stdDeviation="3" result="blur"/>
+            <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+        </defs>
+        <!-- Background constellation dots -->
+        <g id="graph-bg-dots" fill="rgba(244,162,97,0.06)">
+          <circle cx="50" cy="50" r="1.5"/>
+          <circle cx="150" cy="30" r="1"/>
+          <circle cx="250" cy="80" r="1.5"/>
+          <circle cx="650" cy="60" r="1"/>
+          <circle cx="580" cy="450" r="1.5"/>
+          <circle cx="80" cy="420" r="1"/>
+          <circle cx="680" cy="200" r="1.5"/>
+          <circle cx="30" cy="250" r="1"/>
+          <circle cx="670" cy="350" r="1"/>
+          <circle cx="120" cy="100" r="1.5"/>
+          <circle cx="620" cy="100" r="1"/>
+          <circle cx="400" cy="480" r="1.5"/>
+          <circle cx="320" cy="20" r="1"/>
+          <circle cx="20" cy="450" r="1.5"/>
+        </g>
+        <g id="graph-edges"></g>
+        <g id="graph-nodes"></g>
+      </svg>
+      <div class="graph-label">· кликните на узел ·</div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ DIVIDER ═══ -->
+<div class="constellation-divider">
+  <span class="line"></span>
+  <span class="dot"></span>
+  <span class="dot"></span>
+  <span class="dot"></span>
+  <span class="line"></span>
+</div>
+
+<!-- ═══ DEMOS ═══ -->
+<section class="section" id="demos">
+  <div class="container">
+    <div class="section-label reveal">Демонстрация</div>
+    <h2 class="section-title glow-gold reveal">Примеры запросов</h2>
+    <p class="section-sub reveal">Четыре сценария, показывающих разные аспекты гибридного поиска. 🖱️ Кликните, чтобы раскрыть ответ.</p>
+
+    <div class="demo-grid">
+      <div class="demo-card reveal" data-demo="0" data-query="Кто такой Нильс Бор и с кем он работал?">
+        <div class="demo-header">
+          <div class="demo-number">Эксперимент 01</div>
+          <h3>Контекст учёного и его окружение</h3>
+          <div class="query">«Кто такой Нильс Бор и с кем он работал?»</div>
+        </div>
+        <div class="demo-body">
+          <p>Векторный поиск находит описание Бора, графовый — показывает 43 связи: коллег (Эйнштейн, Планк), учеников (Гейзенберг), и открытия (квантовая механика).</p>
+          <div class="demo-tags">
+            <span class="demo-tag vector">vector</span>
+            <span class="demo-tag graph">graph</span>
+            <span class="demo-tag llm">llm</span>
+          </div>
+          <div class="demo-result" id="demo-result-0"><div class="demo-loader">⏳ загрузка...</div></div>
+        </div>
+      </div>
+
+      <div class="demo-card reveal" data-demo="1" data-query="Какое отношение Галилей имеет к теории относительности?">
+        <div class="demo-header">
+          <div class="demo-number">Эксперимент 02</div>
+          <h3>Косвенная связь (multi-hop)</h3>
+          <div class="query">«Какое отношение Галилей имеет к теории относительности?»</div>
+        </div>
+        <div class="demo-body">
+          <p>Прямой связи нет — граф находит путь через 2 шага: Галилей → Ньютон (повлиял) → Теория относительности (основа_для).</p>
+          <div class="demo-tags">
+            <span class="demo-tag vector">vector</span>
+            <span class="demo-tag graph">graph</span>
+            <span class="demo-tag path">pathfinding</span>
+          </div>
+          <div class="demo-result" id="demo-result-1"><div class="demo-loader">⏳ загрузка...</div></div>
+        </div>
+      </div>
+
+      <div class="demo-card reveal" data-demo="2" data-query="Кто создал квантовую механику и какие между ними были отношения?">
+        <div class="demo-header">
+          <div class="demo-number">Эксперимент 03</div>
+          <h3>Сложный вопрос с графом</h3>
+          <div class="query">«Кто создал квантовую механику и какие между ними были отношения?»</div>
+        </div>
+        <div class="demo-body">
+          <p>Векторный поиск находит сущность «Квантовая_механика», граф — всех связанных учёных и типы их отношений.</p>
+          <div class="demo-tags">
+            <span class="demo-tag vector">vector</span>
+            <span class="demo-tag graph">graph</span>
+            <span class="demo-tag llm">llm</span>
+          </div>
+          <div class="demo-result" id="demo-result-2"><div class="demo-loader">⏳ загрузка...</div></div>
+        </div>
+      </div>
+
+      <div class="demo-card reveal" data-demo="3" data-query="Ньютон Теория относительности">
+        <div class="demo-header">
+          <div class="demo-number">Эксперимент 04</div>
+          <h3>Поиск пути в графе знаний</h3>
+          <div class="query">«Ньютон → Теория относительности»</div>
+        </div>
+        <div class="demo-body">
+          <p>Алгоритм Дейкстры находит кратчайший путь. В данном случае — прямая связь «основа_для»: идеи Ньютона стали фундаментом для теории относительности.</p>
+          <div class="demo-tags">
+            <span class="demo-tag graph">graph</span>
+            <span class="demo-tag path">shortest path</span>
+          </div>
+          <div class="demo-result" id="demo-result-3"><div class="demo-loader">⏳ загрузка...</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ DIVIDER ═══ -->
+<div class="constellation-divider">
+  <span class="line"></span>
+  <span class="dot"></span>
+  <span class="dot"></span>
+  <span class="dot"></span>
+  <span class="line"></span>
+</div>
+
+<!-- ═══ STATS ═══ -->
+<section class="section" id="stats">
+  <div class="container">
+    <div class="section-label reveal">Статистика</div>
+    <h2 class="section-title glow-gold reveal">Система в цифрах</h2>
+    <p class="section-sub reveal">🖱️ Кликните по карточке для пояснения.</p>
+    <div class="stats-grid">
+      <div class="stat-card reveal" data-modal="stat-entities">
+        <div class="num entities">25</div>
+        <div class="label">сущностей в графе</div>
+      </div>
+      <div class="stat-card reveal" data-modal="stat-edges">
+        <div class="num edges">75</div>
+        <div class="label">связей между узлами</div>
+      </div>
+      <div class="stat-card reveal" data-modal="stat-docs">
+        <div class="num docs">499</div>
+        <div class="label">чанков в векторной БД</div>
+      </div>
+      <div class="stat-card reveal" data-modal="stat-theme">
+        <div class="num theme">Научные открытия<br>и&nbsp;великие учёные</div>
+        <div class="label">тематика онтологии</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ FOOTER ═══ -->
+<footer class="footer">
+  <div class="container">
+    <p>
+      Гибридный RAG · Домашнее задание по курсу
+      <a href="#">«Графовая память и сложный контекст»</a>
+      <br>
+      ChromaDB · NetworkX · RouterAI · DeepSeek V4 Flash
+    </p>
+  </div>
+</footer>
+
+<!-- ═══ MODAL ═══ -->
+<div class="modal-overlay" id="modal-overlay">
+  <div class="modal" id="modal-content">
+    <button class="modal-close" id="modal-close">✕</button>
+    <div id="modal-body"></div>
+  </div>
+</div>
+
+<script>
+/* ═══════════════════════════════════════════
+   MODAL SYSTEM
+   ═══════════════════════════════════════════ */
+const modalOverlay = document.getElementById('modal-overlay');
+const modalBody = document.getElementById('modal-body');
+
+const modalContent = {
+  'arch-vector': {
+    badge: { text: 'Интерфейс', cls: 'scientist' },
+    title: 'VectorStore',
+    field: 'ChromaDB + sentence-transformers',
+    desc: 'Хранит эмбеддинги (768-мерные векторы) описаний всех 25 сущностей. При запросе кодирует его той же моделью и выполняет косинусный поиск среди всех документов, возвращая топ-5 наиболее семантически близких. Использует all-MiniLM-L6-v2 — лёгкую мультиязычную модель (80MB).'
+  },
+  'arch-graph': {
+    badge: { text: 'Интерфейс', cls: 'scientist' },
+    title: 'GraphStore',
+    field: 'NetworkX Directed Graph',
+    desc: 'Строит направленный граф с 25 узлами и 93 рёбрами. Типы связей: «учитель—ученик», «открыл», «коллега», «повлиял», «основатель», «основа_для». Поддерживает BFS-обход соседей до 2 шагов (multi-hop) и поиск кратчайшего пути через nx.shortest_path().'
+  },
+  'arch-hybrid': {
+    badge: { text: 'Интерфейс', cls: 'scientist' },
+    title: 'HybridSearch',
+    field: 'Orchestrator',
+    desc: 'Объединяет результаты векторного и графового поиска. Сначала извлекает упомянутые сущности через семантический поиск, затем запрашивает их соседей по графу. Формирует единый контекст и передаёт в LLM (DeepSeek V4 Flash через RouterAI) для генерации ответа.'
+  },
+  'stat-theme': {
+    badge: { text: 'Статистика', cls: 'discovery' },
+    title: 'Научные открытия',
+    field: 'и великие учёные',
+    desc: 'Тема онтологии — история науки. Собраны ключевые фигуры от античности (Галилей) до XX века (Оппенгеймер) и их величайшие открытия: от законов движения до квантовой механики и теории относительности.'
+  },
+};
+
+/**
+ * Преобразует базовый Markdown в HTML.
+ * Поддерживает: **жирный**, `код`, - списки, ## заголовки, \n→<br>
+ */
+function renderMarkdown(text) {
+  if (!text) return '';
+  // Экранируем HTML
+  var html = text
+    .replace(/&/g, '&')
+    .replace(/</g, '<')
+    .replace(/>/g, '>');
+  // **жирный**
+  html = html.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+  // `код`
+  html = html.replace(/`([^`]+)`/g, '<code>$1</code>');
+  // ## Заголовки (строки, начинающиеся с ##)
+  html = html.replace(/^##\s+(.+)$/gm, '<h4>$1</h4>');
+  // - списки
+  html = html.replace(/^- (.+)$/gm, '<li>$1</li>');
+  html = html.replace(/(<li>.*<\/li>\n?)+/g, '<ul>$&</ul>');
+  // Двойные переносы строк как разделители параграфов
+  html = html.replace(/\n\n+/g, '</p><p>');
+  // Одиночные \n → <br>, если не внутри </ul> или <h4>
+  html = html.replace(/\n/g, '<br>');
+  // Оборачиваем в <p> если нет
+  if (!html.startsWith('<')) {
+    html = '<p>' + html + '</p>';
+  }
+  return html;
+}
+
+// ═══ ДИНАМИЧЕСКАЯ ЗАГРУЗКА ДАННЫХ С БЭКЕНДА ═══
+const API_BASE = window.location.origin;
+
+async function loadStats() {
+  try {
+    const res = await fetch(`${API_BASE}/api/stats`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const stats = await res.json();
+
+    // hero-stats
+    const heroStats = document.querySelector('.hero-stats');
+    if (heroStats) {
+      const items = heroStats.querySelectorAll('.stat-number');
+      if (items[0]) items[0].textContent = stats.entities;
+      if (items[1]) items[1].textContent = stats.edges;
+    }
+
+    // stats-grid cards
+    const entitiesCard = document.querySelector('.stat-card[data-modal="stat-entities"] .num');
+    if (entitiesCard) entitiesCard.textContent = stats.entities;
+
+    const edgesCard = document.querySelector('.stat-card[data-modal="stat-edges"] .num');
+    if (edgesCard) edgesCard.textContent = stats.edges;
+
+    const docsCard = document.querySelector('.stat-card[data-modal="stat-docs"] .num');
+    if (docsCard) docsCard.textContent = stats.chunks;
+
+    // Обновляем модальные данные для статистики
+    modalContent['stat-entities'] = {
+      badge: { text: 'Статистика', cls: 'discovery' },
+      title: `${stats.entities} сущностей`,
+      field: `${stats.scientists} учёных + ${stats.discoveries} открытий`,
+      desc: `Онтология включает ${stats.scientists} великих учёных (от Галилея до Оппенгеймера) и ${stats.discoveries} ключевых открытий (от законов Ньютона до квантовой механики). Каждая сущность имеет уникальный ID, тип, область науки и текстовое описание.`
+    };
+    modalContent['stat-edges'] = {
+      badge: { text: 'Статистика', cls: 'discovery' },
+      title: `${stats.edges} связей`,
+      field: 'NetworkX directed edges',
+      desc: `В графе ${stats.edges} направленных связей между сущностями. Типы связей: основатель/основана, разработал, открыл, коллега, учитель/ученик, повлиял/повлияла_на, создал, изучал, получил, дополняет, взаимодействует.`
+    };
+    modalContent['stat-docs'] = {
+      badge: { text: 'Статистика', cls: 'discovery' },
+      title: `${stats.chunks} чанков`,
+      field: 'ChromaDB collection (после чанкинга)',
+      desc: `Wikipedia-статьи разбиты на ${stats.chunks} чанков через рекурсивный split по заголовкам (wikipedia_chunker.py). Каждый чанк содержит заголовок, текст и метаданные (source, chunk_index). Векторное представление вычисляется моделью all-MiniLM-L6-v2.`
+    };
+  } catch (err) {
+    console.warn('⚠️ Не удалось загрузить статистику с бэкенда:', err);
+  }
+}
+
+let graphNodeData = {};
+
+async function loadGraph() {
+  try {
+    const res = await fetch(`${API_BASE}/api/graph`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    const lookup = {};
+    for (const node of data.nodes) {
+      lookup[node.id] = {
+        title: node.name,
+        badge: node.type === 'scientist' ? 'Учёный' : 'Открытие',
+        cls: node.type,
+        field: node.field,
+        desc: node.desc,
+        relations: (node.relations || []).map(r => ({type: r.type, target: r.target})),
+      };
+      // Также добавляем по short_id для обратной совместимости
+      const shortKey = node.short_id;
+      if (shortKey && !lookup[shortKey]) {
+        lookup[shortKey] = lookup[node.id];
+      }
+    }
+    graphNodeData = lookup;
+  } catch (err) {
+    console.warn('⚠️ Не удалось загрузить граф с бэкенда:', err);
+  }
+}
+
+async function loadEntities() {
+  try {
+    const res = await fetch(`${API_BASE}/api/entities`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+
+    const grid = document.getElementById('data-grid');
+    if (!grid) return;
+    grid.innerHTML = '';
+
+    for (const e of data.entities) {
+      const div = document.createElement('div');
+      div.className = 'data-card';
+      const typeLabel = e.type === 'scientist' ? '👤 учёный' : '💡 открытие';
+      div.innerHTML = `
+        <div class="type ${e.type}">${typeLabel}</div>
+        <div class="name">${e.name}</div>
+        <div class="field">${e.field || ''}</div>
+        <div class="loading-indicator" style="display:none;font-size:11px;color:#8A9BBF;margin-top:6px;">⟳ загрузка...</div>
+      `;
+      div.addEventListener('click', async () => {
+        const loader = div.querySelector('.loading-indicator');
+        if (loader) loader.style.display = 'block';
+        try {
+          const id = e.id || e.name;
+          const entityRes = await fetch(`${API_BASE}/api/entities/${encodeURIComponent(id)}`);
+          if (!entityRes.ok) throw new Error('HTTP ' + entityRes.status);
+          const entity = await entityRes.json();
+          openModal({
+            badge: entity.type === 'scientist' ? 'Учёный' : 'Открытие',
+            cls: entity.type,
+            title: entity.name,
+            field: entity.field || '',
+            desc: entity.desc || '',
+            relations: (entity.relations || []).map(function(r) { return {type: r.type, target: r.target}; }),
+          });
+        } catch (err) {
+          console.warn('loadEntities per-click error:', err);
+          openModal({
+            badge: e.type === 'scientist' ? 'Учёный' : 'Открытие',
+            cls: e.type,
+            title: e.name,
+            field: e.field || '',
+            desc: e.desc || '',
+          });
+        } finally {
+          if (loader) loader.style.display = 'none';
+        }
+      });
+      grid.appendChild(div);
+    }
+  } catch (err) {
+    console.warn('⚠️ Не удалось загрузить сущности с бэкенда:', err);
+  }
+}
+
+// ═══ 🟢 Статус компонентов архитектуры ═══
+async function loadStatus() {
+  try {
+    const res = await fetch(API_BASE + '/api/status');
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const s = await res.json();
+
+    function setBadge(id, active, label) {
+      var el = document.getElementById(id);
+      if (!el) return;
+      el.className = 'arch-status-badge';
+      if (active) {
+        el.innerHTML = '<span class="stat-dot online"></span> ' + label;
+      } else {
+        el.classList.add('offline');
+        el.innerHTML = '<span class="stat-dot offline"></span> ' + label;
+      }
+    }
+
+    if (s.vector_store) {
+      setBadge('arch-status-vector', s.vector_store.active, '✅ ' + s.vector_store.chunks + ' чанков');
+    }
+    if (s.graph_store) {
+      setBadge('arch-status-graph', s.graph_store.active, '✅ ' + s.graph_store.nodes + ' узлов / ' + s.graph_store.edges + ' рёбер');
+    }
+    if (s.hybrid_search) {
+      setBadge('arch-status-hybrid', s.hybrid_search.active, '✅ готов');
+    }
+  } catch (err) {
+    console.warn('loadStatus error:', err);
+    ['arch-status-vector', 'arch-status-graph', 'arch-status-hybrid'].forEach(function(id) {
+      var el = document.getElementById(id);
+      if (el) { el.className = 'arch-status-badge offline'; el.innerHTML = '<span class="stat-dot offline"></span> недоступен'; }
+    });
+  }
+}
+
+// ═══ 🟡 Поисковая строка в hero ═══
+async function handleSearch(query) {
+  if (!query || query.trim() === '') return;
+  query = query.trim();
+
+  // Показываем модалку с загрузкой
+  openModal({
+    badge: 'Запрос',
+    cls: 'scientist',
+    title: '«' + query + '»',
+    field: 'гибридный поиск',
+    desc: '⏳ Выполняется поиск... (может занять несколько секунд)',
+    relations: [],
+  });
+
+  try {
+    const res = await fetch(API_BASE + '/api/demo/answer', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ query: query }),
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+
+    var modalDesc = '';
+    if (data.answer) {
+      modalDesc = data.answer;
+    } else if (data.context) {
+      modalDesc = '📄 ' + data.context.slice(0, 500) + '…\n\n(LLM недоступен, показан контекст)';
+    } else {
+      modalDesc = '⚠️ Нет ответа';
+    }
+
+    // Собираем сущности из граф-результатов как кликабельные связи
+    var modalRels = [];
+    for (var i = 0; i < (data.graph_results || []).length; i++) {
+      var gr = data.graph_results[i];
+      modalRels.push({ type: gr.relation, target: gr.target });
+    }
+
+    openModal({
+      badge: 'Результат',
+      cls: 'discovery',
+      title: '«' + query + '»',
+      field: data.llm_available ? 'с ответом LLM' : 'только контекст',
+      desc: modalDesc,
+      relations: modalRels,
+    });
+  } catch (err) {
+    console.warn('Search error:', err);
+    openModal({
+      badge: 'Ошибка',
+      cls: 'scientist',
+      title: 'Запрос не выполнен',
+      field: '',
+      desc: '⚠️ Ошибка соединения с сервером.\nУбедитесь, что uvicorn запущен на localhost:8000.',
+      relations: [],
+    });
+  }
+}
+
+// Загружаем все данные после загрузки страницы
+loadStats();
+loadGraph();
+loadEntities();
+loadStatus();
+
+// Обработчики поиска
+document.getElementById('search-btn').addEventListener('click', function() {
+  var input = document.getElementById('search-input');
+  if (input) handleSearch(input.value);
+});
+document.getElementById('search-input').addEventListener('keydown', function(e) {
+  if (e.key === 'Enter') {
+    handleSearch(this.value);
+  }
+});
+
+// Данные для SVG-графа — загружаются динамически через loadGraph()
+
+function openModal(data) {
+  let relationsHtml = '';
+  if (data.relations && data.relations.length > 0) {
+    relationsHtml = `
+      <div class="modal-relations">
+        <h3 class="modal-relations-title">✦ Связи</h3>
+        <ul class="modal-relations-list">
+          ${data.relations.map(function(r) {
+            if (typeof r === 'string') {
+              var parts = r.split(' → ');
+              return '<li class="relation-clickable" data-target="' + parts[1] + '">' + r + '</li>';
+            }
+            return '<li class="relation-clickable" data-target="' + r.target + '">' + r.type + ' → ' + r.target + '</li>';
+          }).join('')}
+        </ul>
+      </div>
+    `;
+  }
+  modalBody.innerHTML = `
+    <div class="modal-badge ${data.cls}">${data.badge}</div>
+    <h2>${data.title}</h2>
+    <div class="field-badge">${data.field}</div>
+    <div class="modal-desc">${renderMarkdown(data.desc)}</div>
+    ${relationsHtml}
+  `;
+  // Сброс скролла модалки в начало
+  var modalEl = document.getElementById('modal-content');
+  if (modalEl) modalEl.scrollTop = 0;
+  modalOverlay.classList.add('active');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeModal() {
+  modalOverlay.classList.remove('active');
+  document.body.style.overflow = '';
+}
+
+// Клик по связи в модалке — открывает карточку целевой сущности
+async function openEntityModal(entityId) {
+  try {
+    const res = await fetch(API_BASE + '/api/entities/' + encodeURIComponent(entityId));
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const entity = await res.json();
+    if (entity.error) throw new Error(entity.error);
+    openModal({
+      badge: entity.type === 'scientist' ? 'Учёный' : 'Открытие',
+      cls: entity.type,
+      title: entity.name,
+      field: entity.field || '',
+      desc: entity.desc || '',
+      relations: (entity.relations || []).map(function(r) { return {type: r.type, target: r.target}; }),
+    });
+  } catch (err) {
+    console.warn('openEntityModal error:', err);
+  }
+}
+
+document.getElementById('modal-close').addEventListener('click', closeModal);
+modalOverlay.addEventListener('click', (e) => { if (e.target === modalOverlay) closeModal(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal(); });
+
+// Делегированный клик по кликабельным связям в модалке
+modalBody.addEventListener('click', function(e) {
+  var li = e.target.closest('.relation-clickable');
+  if (li) {
+    var target = li.getAttribute('data-target');
+    if (target) openEntityModal(target);
+  }
+});
+
+// Клик по карточкам с data-modal
+document.querySelectorAll('[data-modal]').forEach(el => {
+  el.addEventListener('click', () => {
+    const key = el.dataset.modal;
+    if (modalContent[key]) openModal(modalContent[key]);
+  });
+});
+
+/* ═══════════════════════════════════════════
+   DEMO CARDS — живой RAG-ответ с бэкенда
+   ═══════════════════════════════════════════ */
+async function runDemoQuery(card) {
+  const query = card.getAttribute('data-query');
+  if (!query) return;
+
+  const idx = card.dataset.demo;
+  const result = document.getElementById('demo-result-' + idx);
+  if (!result) return;
+
+  // Уже открыто? Закрываем спойлер
+  if (result.classList.contains('open')) {
+    result.classList.remove('open');
+    return;
+  }
+
+  // Есть кэш? Показываем без fetch
+  if (result._cachedHtml) {
+    result.innerHTML = result._cachedHtml;
+    result.classList.add('open');
+    return;
+  }
+
+  result.innerHTML = '<div class="demo-loader">⏳ поиск... (может занять несколько секунд)</div>';
+  result.classList.add('open');
+
+  try {
+    const res = await fetch(API_BASE + '/api/demo/answer', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ query: query }),
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+
+    let html = '';
+
+    // LLM-ответ
+    if (data.answer) {
+      html += '<div class="demo-answer-text"><strong>🧠 Ответ:</strong><br>' + renderMarkdown(data.answer) + '</div>';
+    } else {
+      const contextPreview = data.context ? data.context.slice(0, 300) + '…' : 'LLM недоступен, показан контекст поиска.';
+      html += '<div class="demo-answer-text"><strong>📄 Контекст (LLM недоступен):</strong><br>' + renderMarkdown(contextPreview) + '</div>';
+    }
+
+    // Результаты поиска
+    html += '<div class="demo-results-grid">';
+    // Векторные результаты
+    html += '<div class="col"><h4>🧬 Vector top-5</h4><ul>';
+    for (const vr of (data.vector_results || []).slice(0, 5)) {
+      html += '<li>' + (vr.metadata.name || vr.id) + ' <span style="opacity:0.5">(' + (1 - vr.distance).toFixed(3) + ')</span></li>';
+    }
+    html += '</ul></div>';
+    // Графовые результаты
+    html += '<div class="col"><h4>🕸️ Связи</h4><ul>';
+    for (const gr of (data.graph_results || []).slice(0, 8)) {
+      html += '<li>' + gr.source_name + ' —[' + gr.relation + ']→ ' + gr.target_name + '</li>';
+    }
+    html += '</ul></div>';
+    html += '</div>';
+
+    // Сохраняем в кэш
+    result._cachedHtml = html;
+    result.innerHTML = html;
+  } catch (err) {
+    console.warn('Demo query error:', err);
+    result.innerHTML = '<div style="color:#FF6B6B;font-size:13px;">⚠️ Ошибка запроса. Убедитесь, что сервер запущен.</div>';
+  }
+}
+
+document.querySelectorAll('[data-demo]').forEach(function(card) {
+  card.addEventListener('click', function() {
+    runDemoQuery(card);
+  });
+});
+
+/* ═══════════════════════════════════════════
+   HERO — Анимированная звёздная карта (Canvas)
+   ═══════════════════════════════════════════ */
+(function() {
+  const canvas = document.getElementById('hero-graph');
+  const ctx = canvas.getContext('2d');
+  let W, H;
+
+  const stars = [
+    { id: 'Einstein', x: 0.5, y: 0.3, r: 7, c: '#F4A261' },
+    { id: 'Newton', x: 0.22, y: 0.48, r: 6, c: '#64DFDF' },
+    { id: 'Galileo', x: 0.12, y: 0.7, r: 5, c: '#64DFDF' },
+    { id: 'Bohr', x: 0.62, y: 0.28, r: 6, c: '#64DFDF' },
+    { id: 'Planck', x: 0.75, y: 0.42, r: 5.5, c: '#64DFDF' },
+    { id: 'Heisenberg', x: 0.8, y: 0.62, r: 5, c: '#64DFDF' },
+    { id: 'Curie', x: 0.38, y: 0.72, r: 5.5, c: '#B388FF' },
+    { id: 'Darwin', x: 0.18, y: 0.82, r: 5, c: '#B388FF' },
+    { id: 'Mendeleev', x: 0.58, y: 0.78, r: 5, c: '#B388FF' },
+    { id: 'Tesla', x: 0.32, y: 0.18, r: 5, c: '#64DFDF' },
+    { id: 'Lavoisier', x: 0.9, y: 0.85, r: 4, c: '#B388FF' },
+    { id: 'Faraday', x: 0.45, y: 0.55, r: 4.5, c: '#64DFDF' },
+    { id: 'Pavlov', x: 0.7, y: 0.88, r: 4, c: '#B388FF' },
+    { id: 'Fleming', x: 0.85, y: 0.3, r: 4, c: '#B388FF' },
+    { id: 'Oppenheimer', x: 0.55, y: 0.45, r: 4.5, c: '#64DFDF' },
+    // tiny distant stars for ambiance
+    { id: '', x: 0.05, y: 0.15, r: 2, c: '#FFFFFF' },
+    { id: '', x: 0.95, y: 0.1, r: 2, c: '#FFFFFF' },
+    { id: '', x: 0.1, y: 0.4, r: 1.5, c: '#FFFFFF' },
+    { id: '', x: 0.88, y: 0.5, r: 1.5, c: '#FFFFFF' },
+    { id: '', x: 0.25, y: 0.05, r: 2, c: '#FFFFFF' },
+    { id: '', x: 0.75, y: 0.1, r: 1.5, c: '#FFFFFF' },
+    { id: '', x: 0.03, y: 0.6, r: 1.5, c: '#FFFFFF' },
+    { id: '', x: 0.97, y: 0.7, r: 2, c: '#FFFFFF' },
+    { id: '', x: 0.15, y: 0.93, r: 1.5, c: '#FFFFFF' },
+    { id: '', x: 0.82, y: 0.95, r: 1.5, c: '#FFFFFF' },
+  ];
+
+  const links = [
+    [0,1],[1,2],[0,3],[3,4],[4,5],[0,6],[1,6],[0,7],[3,8],[0,9],[4,3],[6,8],[1,7],[3,5],
+    [0,14],[3,14],[4,14],[1,11],[0,11],[11,12],[2,13],[6,13],[9,11]
+  ];
+
+  function resize() {
+    const rect = canvas.parentElement.getBoundingClientRect();
+    canvas.width = rect.width;
+    canvas.height = rect.height;
+    W = canvas.width;
+    H = canvas.height;
+  }
+  resize();
+  window.addEventListener('resize', resize);
+
+  const offsets = stars.map(() => ({ x: 0, y: 0, phaseX: Math.random()*Math.PI*2, phaseY: Math.random()*Math.PI*2 }));
+
+  function anim(t) {
+    ctx.clearRect(0, 0, W, H);
+    const time = t / 1000;
+    const positions = stars.map((s, i) => ({
+      x: s.x * W + Math.sin(time * 0.25 + offsets[i].phaseX) * 6,
+      y: s.y * H + Math.cos(time * 0.35 + offsets[i].phaseY) * 6,
+      r: s.r, c: s.c, id: s.id
+    }));
+
+    // Draw link lines
+    for (const [a, b] of links) {
+      const p1 = positions[a], p2 = positions[b];
+      const dx = p2.x - p1.x, dy = p2.y - p1.y;
+      const dist = Math.sqrt(dx*dx + dy*dy);
+      const alpha = Math.max(0.03, Math.min(0.25, 0.5 - dist / 800));
+      ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y);
+      ctx.strokeStyle = `rgba(244,162,97,${alpha})`;
+      ctx.lineWidth = 0.6; ctx.stroke();
+    }
+
+    // Draw stars
+    for (const p of positions) {
+      if (p.id === '' && p.r <= 2) {
+        // tiny ambient stars - just a dot
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255,255,255,0.3)';
+        ctx.fill();
+        continue;
+      }
+      // glow
+      const grad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r * 5);
+      grad.addColorStop(0, p.c + '30'); grad.addColorStop(1, 'transparent');
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r * 5, 0, Math.PI * 2);
+      ctx.fillStyle = grad; ctx.fill();
+
+      // main dot
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fillStyle = p.c; ctx.fill();
+
+      // highlight
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r * 0.4, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255,255,255,0.4)'; ctx.fill();
+    }
+    requestAnimationFrame(anim);
+  }
+  requestAnimationFrame(anim);
+})();
+
+/* ═══════════════════════════════════════════
+   SVG ГРАФ — статическая визуализация + клик
+   ═══════════════════════════════════════════ */
+(function() {
+  const nodes = [
+    { id: 'Эйнштейн', type: 'sci', x: 350, y: 90 },
+    { id: 'Бор', type: 'sci', x: 480, y: 150 },
+    { id: 'Планк', type: 'sci', x: 550, y: 220 },
+    { id: 'Гейзенберг', type: 'sci', x: 500, y: 310 },
+    { id: 'Оппенгеймер', type: 'sci', x: 380, y: 260 },
+    { id: 'Ньютон', type: 'sci', x: 170, y: 160 },
+    { id: 'Галилей', type: 'sci', x: 100, y: 260 },
+    { id: 'Кюри', type: 'sci', x: 250, y: 370 },
+    { id: 'Менделеев', type: 'sci', x: 350, y: 420 },
+    { id: 'Дарвин', type: 'sci', x: 140, y: 400 },
+    { id: 'Павлов', type: 'sci', x: 440, y: 410 },
+    { id: 'Флеминг', type: 'sci', x: 580, y: 380 },
+    { id: 'Тесла', type: 'sci', x: 230, y: 140 },
+    { id: 'Квантовая_механика', type: 'disc', x: 550, y: 150 },
+    { id: 'Теория_отн-сти', type: 'disc', x: 400, y: 120 },
+    { id: 'Законы_Ньютона', type: 'disc', x: 220, y: 210 },
+    { id: 'Радиоактивность', type: 'disc', x: 300, y: 330 },
+    { id: 'Пенициллин', type: 'disc', x: 620, y: 340 },
+    { id: 'Эволюция', type: 'disc', x: 100, y: 350 },
+    { id: 'Ядерная_реакция', type: 'disc', x: 440, y: 280 },
+  ];
+
+  const edges = [
+    [0, 13], [0, 14], [0, 3], [1, 13], [2, 13], [3, 13],
+    [4, 13], [4, 19], [5, 15], [6, 15], [6, 5], [7, 16],
+    [7, 19], [8, 17], [9, 18], [10, 18], [11, 17], [12, 14],
+    [0, 1], [1, 2], [0, 2], [0, 4], [1, 3], [0, 12],
+    [5, 14], [6, 5], [7, 0],
+  ];
+
+  const edgesG = document.getElementById('graph-edges');
+  const nodesG = document.getElementById('graph-nodes');
+
+  for (const [a, b] of edges) {
+    const n1 = nodes[a], n2 = nodes[b];
+    const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    line.setAttribute('x1', n1.x); line.setAttribute('y1', n1.y);
+    line.setAttribute('x2', n2.x); line.setAttribute('y2', n2.y);
+    line.setAttribute('stroke', 'rgba(244,162,97,0.15)');
+    line.setAttribute('stroke-width', '1.2');
+    edgesG.appendChild(line);
+  }
+
+  for (const n of nodes) {
+    const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    g.style.cursor = 'pointer';
+
+    const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    circle.setAttribute('cx', n.x); circle.setAttribute('cy', n.y);
+    circle.setAttribute('r', n.type === 'sci' ? 7 : 5);
+    circle.setAttribute('fill', n.type === 'sci' ? 'url(#node-sci)' : 'url(#node-disc)');
+    circle.setAttribute('stroke', n.type === 'sci' ? '#64DFDF' : '#B388FF');
+    circle.setAttribute('stroke-width', '1.5');
+    circle.setAttribute('filter', 'url(#glow)');
+    g.appendChild(circle);
+
+    const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+    text.setAttribute('x', n.x); text.setAttribute('y', n.y + (n.type === 'sci' ? 16 : 14));
+    text.setAttribute('text-anchor', 'middle');
+    text.setAttribute('fill', n.type === 'sci' ? '#8A9BBF' : '#6B7FA0');
+    text.setAttribute('font-size', '8');
+    text.setAttribute('font-family', 'JetBrains Mono, monospace');
+    text.textContent = n.id.split('_')[0];
+    g.appendChild(text);
+
+    // click handler — per-click динамическая загрузка с сервера
+    g.addEventListener('click', async function(evt) {
+      evt.stopPropagation();
+      circle.setAttribute('r', n.type === 'sci' ? '11' : '8');
+      circle.setAttribute('opacity', '0.5');
+      try {
+        var entityId = n.id;
+        var res = await fetch(API_BASE + '/api/entities/' + encodeURIComponent(entityId));
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        var entity = await res.json();
+        if (entity.error) throw new Error(entity.error);
+        openModal({
+          badge: entity.type === 'scientist' ? 'Учёный' : 'Открытие',
+          cls: entity.type,
+          title: entity.name,
+          field: entity.field || '',
+          desc: entity.desc || '',
+          relations: (entity.relations || []).map(function(r) { return {type: r.type, target: r.target}; }),
+        });
+      } catch (err) {
+        console.warn('Per-click fetch failed for "' + n.id + '", fallback to cache:', err);
+        var cached = graphNodeData[n.id];
+        if (cached) openModal(cached);
+      } finally {
+        circle.setAttribute('opacity', '1');
+      }
+    });
+
+    // hover
+    g.addEventListener('mouseenter', () => {
+      circle.setAttribute('r', n.type === 'sci' ? '11' : '8');
+      circle.setAttribute('stroke-width', '2.5');
+      text.setAttribute('fill', '#F0F4F8');
+    });
+    g.addEventListener('mouseleave', () => {
+      circle.setAttribute('r', n.type === 'sci' ? '7' : '5');
+      circle.setAttribute('stroke-width', '1.5');
+      text.setAttribute('fill', n.type === 'sci' ? '#8A9BBF' : '#6B7FA0');
+    });
+
+    nodesG.appendChild(g);
+  }
+})();
+
+/* ═══════════════════════════════════════════
+   DATA GRID — теперь загружается динамически через loadEntities()
+   ═══════════════════════════════════════════ */
+
+/* ═══════════════════════════════════════════
+   SCROLL REVEAL
+   ═══════════════════════════════════════════ */
+const observer = new IntersectionObserver((entries) => {
+  for (const e of entries) {
+    if (e.isIntersecting) e.target.classList.add('visible');
+  }
+}, { threshold: 0.1 });
+
+document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+</script>
+</body>
+</html>
